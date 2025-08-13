@@ -1,85 +1,78 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions, PermissionService } from '@/lib/auth'
-import { prisma } from '@/lib/prisma'
-import { z } from 'zod'
+import { NextRequest, NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+import { requireAdmin } from '@/lib/admin-middleware';
+import { prisma } from '@/lib/prisma';
+import { z } from 'zod';
 
 const createCategorySchema = z.object({
-  name: z.string().min(1).max(100),
-  description: z.string().max(500).optional(),
+  name: z.string().min(1),
+  description: z.string().optional(),
   icon: z.string().optional(),
-})
+});
 
-const updateCategorySchema = z.object({
-  name: z.string().min(1).max(100).optional(),
-  description: z.string().max(500).optional(),
-  icon: z.string().optional(),
-  isActive: z.boolean().optional(),
-})
-
-// GET /api/categories - Get all categories
+// GET /api/categories - Get all categories with job/gig counts
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url)
-    const includeInactive = searchParams.get('includeInactive') === 'true'
-
-    const where = includeInactive ? {} : { isActive: true }
+    const { searchParams } = new URL(request.url);
+    const includeStats = searchParams.get('includeStats') === 'true';
 
     const categories = await prisma.category.findMany({
-      where,
-      include: {
+      orderBy: { name: 'asc' },
+      include: includeStats ? {
         _count: {
           select: {
-            jobs: { where: { status: 'OPEN' } },
-            gigs: { where: { status: 'ACTIVE' } },
+            jobs: true,
+            gigs: true,
           },
         },
-      },
-      orderBy: { name: 'asc' },
-    })
+      } : undefined,
+    });
 
     return NextResponse.json({ categories });
   } catch (error) {
     console.error('Get categories error:', error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 
 // POST /api/categories - Create new category (admin only)
 export async function POST(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
-    if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
+    const adminCheck = await requireAdmin();
+    if (adminCheck) return adminCheck;
 
-    if (!PermissionService.canManageCategories(session.user.role)) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-    }
+    const body = await request.json();
+    const { name, description, icon } = createCategorySchema.parse(body);
 
-    const body = await request.json()
-    const categoryData = createCategorySchema.parse(body)
-
-    // Check if category name already exists
-    const existingCategory = await prisma.category.findUnique({
-      where: { name: categoryData.name },
-    })
+    // Check if category already exists
+    const existingCategory = await prisma.category.findFirst({
+      where: { name: { equals: name, mode: 'insensitive' } },
+    });
 
     if (existingCategory) {
-      return NextResponse.json({ error: "Internal server error" }, { status: 400 });
+      return NextResponse.json({ error: 'Category already exists' }, { status: 409 });
     }
 
     const category = await prisma.category.create({
-      data: categoryData,
-    })
+      data: {
+        name,
+        description,
+        icon,
+      },
+      include: {
+        _count: {
+          select: {
+            jobs: true,
+            gigs: true,
+          },
+        },
+      },
+    });
 
     return NextResponse.json({ category }, { status: 201 });
-    } catch (error) {
-    if (error instanceof z.ZodError) {
-    return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    console.error('Create category error:', error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  } catch (error) {
+    console.error('Create category error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

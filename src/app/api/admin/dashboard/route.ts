@@ -1,18 +1,18 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { requireAdmin } from '@/lib/admin-middleware'
-import { prisma } from '@/lib/prisma'
+import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/admin-middleware';
+import { prisma } from '@/lib/prisma';
 
 // GET /api/admin/dashboard - Get comprehensive platform statistics
 export async function GET(request: NextRequest) {
   try {
-    const adminCheck = await requireAdmin()
-    if (adminCheck) return adminCheck
+    const adminCheck = await requireAdmin();
+    if (adminCheck) return adminCheck;
 
     // Get date ranges for analytics
-    const now = new Date()
-    const last30Days = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
-    const last7Days = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-    const lastDay = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+    const now = new Date();
+    const last30Days = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const last7Days = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const lastDay = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
     // Parallel queries for performance
     const [
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
       topFreelancers,
       topHirers,
       categoryStats,
-      platformHealth,
+      roleBreakdown
     ] = await Promise.all([
       // User statistics
       prisma.user.aggregate({
@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
         _sum: { budget: true },
       }),
 
-      // Gig statistics  
+      // Gig statistics
       prisma.gig.groupBy({
         by: ['status'],
         _count: { id: true },
@@ -66,156 +66,96 @@ export async function GET(request: NextRequest) {
 
       // Recent users (last 10)
       prisma.user.findMany({
+        take: 10,
+        orderBy: { createdAt: 'desc' },
         select: {
           id: true,
           name: true,
-          username: true,
+          email: true,
           role: true,
-          isVerified: true,
           createdAt: true,
+          isVerified: true,
         },
-        orderBy: { createdAt: 'desc' },
-        take: 10,
       }),
 
       // Recent jobs (last 10)
       prisma.job.findMany({
+        take: 10,
+        orderBy: { createdAt: 'desc' },
         select: {
           id: true,
           title: true,
           budget: true,
           status: true,
           createdAt: true,
-          hirer: {
-            select: { name: true, username: true },
+          user: {
+            select: { name: true, email: true },
           },
         },
-        orderBy: { createdAt: 'desc' },
-        take: 10,
       }),
 
       // Recent gigs (last 10)
       prisma.gig.findMany({
+        take: 10,
+        orderBy: { createdAt: 'desc' },
         select: {
           id: true,
           title: true,
+          price: true,
           status: true,
-          rating: true,
-          orderCount: true,
           createdAt: true,
-          freelancer: {
-            select: { name: true, username: true },
+          user: {
+            select: { name: true, email: true },
           },
         },
-        orderBy: { createdAt: 'desc' },
-        take: 10,
       }),
 
-      // Disputed payments needing attention
+      // Disputed payments
       prisma.payment.findMany({
         where: { status: 'DISPUTED' },
-        select: {
-          id: true,
-          amount: true,
-          currency: true,
-          disputeReason: true,
-          createdAt: true,
-          payer: {
-            select: { name: true, username: true },
+        include: {
+          fromUser: {
+            select: { name: true, email: true },
           },
-          job: {
-            select: { 
-              title: true,
-              freelancer: {
-                select: { name: true, username: true },
-              },
-            },
-          },
-          gig: {
-            select: { 
-              title: true,
-              freelancer: {
-                select: { name: true, username: true },
-              },
-            },
+          toUser: {
+            select: { name: true, email: true },
           },
         },
-        orderBy: { createdAt: 'desc' },
-        take: 20,
       }),
 
       // Top freelancers by earnings
-      prisma.user.findMany({
-        where: { role: 'FREELANCER', isActive: true },
-        select: {
-          id: true,
-          name: true,
-          username: true,
-          avatarUrl: true,
-          rating: true,
-          totalEarned: true,
-          completedJobs: true,
-          isVerified: true,
-        },
-        orderBy: { totalEarned: 'desc' },
+      prisma.payment.groupBy({
+        by: ['toUserId'],
+        where: { status: 'RELEASED' },
+        _sum: { amount: true },
+        orderBy: { _sum: { amount: 'desc' } },
         take: 10,
       }),
 
       // Top hirers by spending
-      prisma.user.findMany({
-        where: { role: 'HIRER', isActive: true },
-        select: {
-          id: true,
-          name: true,
-          username: true,
-          avatarUrl: true,
-          rating: true,
-          totalSpent: true,
-          isVerified: true,
-        },
-        orderBy: { totalSpent: 'desc' },
+      prisma.payment.groupBy({
+        by: ['fromUserId'],
+        where: { status: 'RELEASED' },
+        _sum: { amount: true },
+        orderBy: { _sum: { amount: 'desc' } },
         take: 10,
       }),
 
-      // Category popularity
+      // Category statistics
       prisma.category.findMany({
-        select: {
-          id: true,
-          name: true,
-          icon: true,
+        include: {
           _count: {
-            select: {
-              jobs: true,
-              gigs: true,
-            },
+            select: { jobs: true, gigs: true },
           },
         },
-        orderBy: {
-          jobs: {
-            _count: 'desc',
-          },
-        },
-        take: 10,
       }),
 
-      // Platform health metrics
-      Promise.all([
-        prisma.user.count({ where: { isActive: true } }),
-        prisma.user.count({ where: { isActive: false } }),
-        prisma.user.count({ where: { isVerified: true } }),
-        prisma.job.count({ where: { status: 'OPEN' } }),
-        prisma.job.count({ where: { status: 'IN_PROGRESS' } }),
-        prisma.gig.count({ where: { status: 'ACTIVE' } }),
-        prisma.payment.count({ where: { status: 'ESCROW' } }),
-        prisma.payment.count({ where: { status: 'DISPUTED' } }),
-      ]),
-    ])
-
-    // Process user role breakdown
-    const roleBreakdown = await prisma.user.groupBy({
-      by: ['role'],
-      _count: { id: true },
-    })
+      // Role breakdown
+      prisma.user.groupBy({
+        by: ['role'],
+        _count: { id: true },
+      }),
+    ]);
 
     // Calculate revenue and transaction volume
     const revenueStats = {
@@ -225,49 +165,54 @@ export async function GET(request: NextRequest) {
         acc[p.status] = {
           count: p._count.id,
           volume: p._sum.amount || 0,
-        }
-        return acc
+        };
+        return acc;
       }, {} as Record<string, { count: number; volume: number }>),
-    }
+    };
 
     // Calculate job success rate
-    const totalJobs = jobStats.reduce((sum, j) => sum + j._count.id, 0)
-    const completedJobs = jobStats.find(j => j.status === 'COMPLETED')?._count.id || 0
-    const jobSuccessRate = totalJobs > 0 ? (completedJobs / totalJobs) * 100 : 0
+    const totalJobs = jobStats.reduce((sum, j) => sum + j._count.id, 0);
+    const completedJobs = jobStats.find(j => j.status === 'COMPLETED')?._count.id || 0;
+    const jobSuccessRate = totalJobs > 0 ? (completedJobs / totalJobs) * 100 : 0;
 
-    // Platform health score (0-100)
-    const [
-      activeUsers,
-      inactiveUsers,
-      verifiedUsers,
-      openJobs,
-      inProgressJobs,
-      activeGigs,
-      escrowPayments,
-      disputedPayments_count,
-    ] = platformHealth
+    // Platform health score calculation (0-100)
+    const activeUsers = await prisma.user.count({ where: { isActive: true } });
+    const inactiveUsers = await prisma.user.count({ where: { isActive: false } });
+    const verifiedUsers = await prisma.user.count({ where: { isVerified: true } });
+    const openJobs = await prisma.job.count({ where: { status: 'OPEN' } });
+    const inProgressJobs = await prisma.job.count({ where: { status: 'IN_PROGRESS' } });
+    const activeGigs = await prisma.gig.count({ where: { status: 'ACTIVE' } });
+    const escrowPayments = await prisma.payment.count({ where: { status: 'ESCROW' } });
+    const disputedPaymentsCount = disputedPayments.length;
 
-    const totalUsers = activeUsers + inactiveUsers
-    const healthScore = Math.round(
-      (activeUsers / totalUsers) * 30 + // Active users (30%)
-      (verifiedUsers / totalUsers) * 25 + // Verified users (25%)
-      Math.min((openJobs + inProgressJobs) / 100, 1) * 20 + // Job activity (20%)
-      Math.min(activeGigs / 50, 1) * 15 + // Gig activity (15%)
-      Math.max(1 - (disputedPayments_count / Math.max(escrowPayments, 1)), 0) * 10 // Low disputes (10%)
-    )
+    // Health score factors
+    const healthScore = Math.min(100, Math.max(0, 
+      (activeUsers / Math.max(1, activeUsers + inactiveUsers)) * 30 +
+      (verifiedUsers / Math.max(1, userStats._count.id)) * 25 +
+      (inProgressJobs / Math.max(1, totalJobs)) * 20 +
+      (activeGigs / Math.max(1, gigStats.reduce((sum, g) => sum + g._count.id, 0))) * 15 +
+      Math.max(0, 10 - disputedPaymentsCount) // Penalty for disputes
+    ));
 
-    return NextResponse.json({
+    // Prepare dashboard data
+    const dashboardData = {
       overview: {
         totalUsers: userStats._count.id,
+        totalJobs: totalJobs,
+        totalGigs: gigStats.reduce((sum, g) => sum + g._count.id, 0),
+        totalRevenue: revenueStats.totalVolume,
         averageRating: userStats._avg.rating || 0,
-        userGrowth: {
+      },
+      users: {
+        total: userStats._count.id,
+        growth: {
           last30Days: userGrowth[0],
           last7Days: userGrowth[1],
           lastDay: userGrowth[2],
         },
         roleBreakdown: roleBreakdown.reduce((acc, r) => {
-          acc[r.role] = r._count.id
-          return acc
+          acc[r.role] = r._count.id;
+          return acc;
         }, {} as Record<string, number>),
         healthScore,
       },
@@ -278,8 +223,8 @@ export async function GET(request: NextRequest) {
           acc[j.status] = {
             count: j._count.id,
             budget: j._sum.budget || 0,
-          }
-          return acc
+          };
+          return acc;
         }, {} as Record<string, { count: number; budget: number }>),
       },
       gigs: {
@@ -289,39 +234,46 @@ export async function GET(request: NextRequest) {
           acc[g.status] = {
             count: g._count.id,
             orders: g._sum.orderCount || 0,
-          }
-          return acc
+          };
+          return acc;
         }, {} as Record<string, { count: number; orders: number }>),
       },
-      finance: revenueStats,
+      revenue: revenueStats,
       recent: {
         users: recentUsers,
         jobs: recentJobs,
         gigs: recentGigs,
       },
-      urgent: {
-        disputedPayments,
-        disputeCount: disputedPayments.length,
+      disputes: disputedPayments,
+      topPerformers: {
+        freelancers: topFreelancers,
+        hirers: topHirers,
       },
-      leaderboards: {
-        topFreelancers,
-        topHirers,
+      categories: categoryStats.map(cat => ({
+        id: cat.id,
+        name: cat.name,
+        jobCount: cat._count.jobs,
+        gigCount: cat._count.gigs,
+        totalActivity: cat._count.jobs + cat._count.gigs,
+      })),
+      platformHealth: {
+        score: Math.round(healthScore),
+        factors: {
+          activeUsers,
+          inactiveUsers,
+          verifiedUsers,
+          openJobs,
+          inProgressJobs,
+          activeGigs,
+          escrowPayments,
+          disputedPayments: disputedPaymentsCount,
+        },
       },
-      categories: categoryStats,
-      health: {
-        activeUsers,
-        inactiveUsers,
-        verifiedUsers,
-        openJobs,
-        inProgressJobs,
-        activeGigs,
-        escrowPayments,
-        disputedPayments: disputedPayments_count,
-        score: healthScore,
-      },
-    })
-    } catch (error) {
-    console.error('Admin dashboard error:', error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    };
+
+    return NextResponse.json(dashboardData);
+  } catch (error) {
+    console.error('Admin dashboard error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

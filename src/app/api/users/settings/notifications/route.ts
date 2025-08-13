@@ -9,10 +9,8 @@ export async function GET(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session || !session.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const user = await prisma.user.findUnique({
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });;
+     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: {
         notificationSettings: true,
@@ -21,9 +19,7 @@ export async function GET(request: NextRequest) {
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    }
-
-    // Default settings if none exist
+     // Default settings if none exist
     const defaultSettings = {
       emailNotifications: true,
       pushNotifications: true,
@@ -41,16 +37,12 @@ export async function GET(request: NextRequest) {
     } catch (error) {
     console.error('Error fetching notification settings:', error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
-  }
-
-export async function PUT(request: NextRequest) {
+   export async function PUT(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session || !session.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const body = await request.json();
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });;
+     const body = await request.json();
     const {
       emailNotifications,
       pushNotifications,
@@ -71,9 +63,7 @@ export async function PUT(request: NextRequest) {
       typeof messageAlerts !== 'boolean'
     ) {
       return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    const updatedUser = await prisma.user.update({
+     const updatedUser = await prisma.user.update({
       where: { id: session.user.id },
       data: {
         notificationSettings: {
@@ -102,4 +92,6 @@ export async function PUT(request: NextRequest) {
   }
 
 
+}
+}
 }

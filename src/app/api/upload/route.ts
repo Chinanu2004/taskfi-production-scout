@@ -29,10 +29,8 @@ export async function POST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session || !session.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const formData = await request.formData();
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });;
+     const formData = await request.formData();
     const file = formData.get('file') as File;
     const type = formData.get('type') as string; // 'job-attachment', 'gig-gallery', 'message-file'
     const jobId = formData.get('jobId') as string;
@@ -40,23 +38,18 @@ export async function POST(request: NextRequest) {
 
     if (!file) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
-    }
-
-    if (!type) {
+     if (!type) {
       return NextResponse.json({ error: 'Upload type is required' }, { status: 400 });
     }
 
     // Validate file size
     if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    // Validate file type
+      return NextResponse.json({ error: "Internal server}
+ error" }, { status: 400 });
+     // Validate file type
     if (!ALLOWED_TYPES.includes(file.type)) {
       return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    // Generate unique filename
+     // Generate unique filename
     const timestamp = Date.now();
     const randomSuffix = Math.random().toString(36).substring(2, 15);
     const fileExtension = file.name.split('.').pop();
@@ -70,14 +63,12 @@ export async function POST(request: NextRequest) {
       case 'job-attachment':
         if (!jobId) {
           return NextResponse.json({ error: 'Job ID required for job attachments' }, { status: 400 });
-        }
-        filePath = `jobs/${jobId}/${fileName}`;
+         filePath = `jobs/${jobId}/${fileName}`;
         break;
       case 'gig-gallery':
         if (!gigId) {
           return NextResponse.json({ error: 'Gig ID required for gig gallery' }, { status: 400 });
-        }
-        filePath = `gigs/${gigId}/${fileName}`;
+         filePath = `gigs/${gigId}/${fileName}`;
         bucket = 'gallery';
         break;
       case 'message-file':
@@ -85,9 +76,7 @@ export async function POST(request: NextRequest) {
         break;
       default:
         return NextResponse.json({ error: 'Invalid upload type' }, { status: 400 });
-    }
-
-    // Convert File to ArrayBuffer
+     // Convert File to ArrayBuffer
     const arrayBuffer = await file.arrayBuffer();
 
     // Upload to Supabase Storage
@@ -101,9 +90,7 @@ export async function POST(request: NextRequest) {
     if (error) {
       console.error('Supabase upload error:', error);
       return NextResponse.json({ error: "Internal server error" }, { status: 500 });
-    }
-
-    // Get public URL
+     // Get public URL
     const { data: urlData } = supabase.storage
       .from(bucket)
       .getPublicUrl(filePath);
@@ -138,37 +125,27 @@ export async function POST(request: NextRequest) {
     } catch (error) {
     console.error('Error uploading file:', error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
-  }
-
-export async function DELETE(request: NextRequest) {
+   export async function DELETE(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session || !session.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const { searchParams } = new URL(request.url);
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });;
+     const { searchParams } = new URL(request.url);
     const fileId = searchParams.get('fileId');
 
     if (!fileId) {
       return NextResponse.json({ error: 'File ID is required' }, { status: 400 });
-    }
-
-    // Get file record
+     // Get file record
     const fileRecord = await prisma.uploadedFile.findUnique({
       where: { id: fileId },
     });
 
     if (!fileRecord) {
       return NextResponse.json({ error: 'File not found' }, { status: 404 });
-    }
-
-    // Check if user owns the file
+     // Check if user owns the file
     if (fileRecord.uploadedById !== session.user.id) {
       return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-    }
-
-    // Extract file path from URL
+     // Extract file path from URL
     const url = new URL(fileRecord.fileUrl);
     const pathParts = url.pathname.split('/');
     const bucket = pathParts[pathParts.length - 2]; // bucket name
@@ -186,18 +163,14 @@ export async function DELETE(request: NextRequest) {
       case 'message-file':
         filePath = `messages/${session.user.id}/${fileName}`;
         break;
-    }
-
-    // Delete from Supabase Storage
+     // Delete from Supabase Storage
     const { error } = await supabase.storage
       .from(bucket === 'gallery' ? 'gallery' : 'attachments')
       .remove([filePath]);
 
     if (error) {
       console.error('Supabase delete error:', error);
-    }
-
-    // Delete from database
+     // Delete from database
     await prisma.uploadedFile.delete({
       where: { id: fileId },
     });
@@ -213,3 +186,5 @@ export async function DELETE(request: NextRequest) {
 
 
 }
+}}
+}}}}

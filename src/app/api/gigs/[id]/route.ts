@@ -29,7 +29,7 @@ const updateGigSchema = z.object({
 export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
-    const session = await getServerSession(authOptions)
+    const session = await getServerSession(authOptions);
     
     const gig = await prisma.gig.findUnique({
       where: { id: params.id },
@@ -96,17 +96,14 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     })
 
     if (!gig) {
-      return NextResponse.json({ error: 'Gig not found' }, { status: 404 })
-    }
-
-    // Increment view count (but don't count owner views)
+      return NextResponse.json({ error: 'Gig not found' }, { status: 404 });
+     // Increment view count (but don't count owner views)
     if (!session || session.user.id !== gig.freelancerId) {
       await prisma.gig.update({
         where: { id: params.id },
         data: { viewCount: { increment: 1 } },
       })
-    }
-    // Calculate derived fields
+     // Calculate derived fields
     const packages = gig.packages as any[]
     const minPrice = packages.length > 0 ? Math.min(...packages.map(p => p.price)) : 0
     const maxPrice = packages.length > 0 ? Math.max(...packages.map(p => p.price)) : 0
@@ -143,8 +140,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
       return {
         ...relatedGig,
         minPrice: relatedPackages.length > 0 ? Math.min(...relatedPackages.map(p => p.price)) : 0,
-      }
-    });
+       });
 
     return NextResponse.json({ 
       gig: {
@@ -156,24 +152,18 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
         reviewCount: gig._count.reviews,
         totalOrders: gig._count.payments,
         relatedGigs: processedRelatedGigs,
-      }
-    });
+       });
   } catch (error) {
     console.error('Get gig error:', error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
-  }
-}
-
-// PUT /api/gigs/[id] - Update gig
+   // PUT /api/gigs/[id] - Update gig
 export async function PUT(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
-    const session = await getServerSession(authOptions)
+    const session = await getServerSession(authOptions);
     if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const body = await request.json()
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });
+     const body = await request.json()
     const updateData = updateGigSchema.parse(body)
 
     // Check if user owns the gig or is admin
@@ -184,23 +174,23 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
 
     if (!gig) {
       return NextResponse.json({ error: 'Gig not found' }, { status: 404 })
-    }
-
-    const canUpdate = gig.freelancerId === session.user.id || 
+     const canUpdate = gig.freelancerId === session.user.id || 
                      PermissionService.canAccessUserManagement(session.user.role)
 
     if (!canUpdate) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+      return NextResponse.json({ error: 'Forbidden'  }, { status: 403 });
     }
 
     // Validate category if provided
     if (updateData.categoryId) {
       const category = await prisma.category.findUnique({
-        where: { id: updateData.categoryId },
+        where: { id:}
+ updateData.categoryId },
       })
 
       if (!category || !category.isActive) {
-        return NextResponse.json({ error: "Internal server error" }, { status: 400 });
+        return NextResponse.json({ error: "Internal server}
+ error" }, { status: 400 });
       }
     }
 
@@ -211,15 +201,10 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
       // Ensure packages are in ascending price order
       for (let i = 1; i < packages.length; i++) {
         if (packages[i].price <= packages[i-1].price) {
-          return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-        }
-      }
-    }
-
-    // Prepare update data
-    const dataToUpdate: any = { ...updateData }
-    
-    // Handle status changes
+          return NextResponse.json({ error: "Internal server}
+ error" }, { status: 400 });
+         // Prepare update data
+    const dataToUpdate: any = { ...updateData  // Handle status changes
     if (updateData.status) {
       // Can't set to ACTIVE if freelancer has 10+ active gigs
       if (updateData.status === 'ACTIVE' && gig.status !== 'ACTIVE') {
@@ -227,17 +212,17 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
           where: {
             freelancerId: session.user.id,
             status: 'ACTIVE',
-            id: { not: params.id }
+            id: { not:}
+ params.id }
           }
         })
 
         if (activeGigsCount >= 10) {
-          return NextResponse.json({ error: "Internal server error" }, { status: 400 });
+          return NextResponse.json({ error: "Internal server}
+ error" }, { status: 400 });
         }
       }
-    }
-
-    const updatedGig = await prisma.gig.update({
+     const updatedGig = await prisma.gig.update({
       where: { id: params.id },
       data: dataToUpdate,
       include: {
@@ -281,26 +266,20 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
         minDelivery,
         reviewCount: updatedGig._count.reviews,
         totalOrders: updatedGig._count.payments,
-      }
-    });
+       });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: "Invalid input" }, { status: 400 });
-    }
-    console.error('Update gig error:', error);
+     console.error('Update gig error:', error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
-  }
-}
-// DELETE /api/gigs/[id] - Delete gig
+   // DELETE /api/gigs/[id] - Delete gig
 export async function DELETE(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
-    const session = await getServerSession(authOptions)
+    const session = await getServerSession(authOptions);
     if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    // Check if user owns the gig or is admin
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });
+     // Check if user owns the gig or is admin
     const gig = await prisma.gig.findUnique({
       where: { id: params.id },
       select: { 
@@ -317,31 +296,21 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ id
 
     if (!gig) {
       return NextResponse.json({ error: 'Gig not found' }, { status: 404 })
-    }
-
-    const canDelete = gig.freelancerId === session.user.id || 
+     const canDelete = gig.freelancerId === session.user.id || 
                      PermissionService.canAccessUserManagement(session.user.role)
 
     if (!canDelete) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-    }
-
-    // Don't allow deletion if gig has payments
+      return NextResponse.json({ error: 'Forbidden'  }, { status: 403 });
+     // Don't allow deletion if gig has payments
     if (gig._count.payments > 0) {
       return NextResponse.json({ error: "Cannot delete gig with existing payments" }, { status: 400 });
-    }
-
-    // Don't allow deletion if gig has pending applications (for gig applications)
+     // Don't allow deletion if gig has pending applications (for gig applications)
     if (gig._count.applications > 0) {
       return NextResponse.json({ error: "Cannot delete gig with pending applications" }, { status: 400 });
-    }
-
-    // Can only delete INACTIVE gigs or set to INACTIVE first
+     // Can only delete INACTIVE gigs or set to INACTIVE first
     if (gig.status !== 'INACTIVE') {
       return NextResponse.json({ error: "Can only delete inactive gigs" }, { status: 400 });
-    }
-
-    await prisma.gig.delete({
+     await prisma.gig.delete({
       where: { id: params.id },
     })
 
@@ -350,4 +319,8 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ id
     console.error('Delete gig error:', error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
+}
+}
+}}}
+}
 }

@@ -8,10 +8,10 @@ import { prisma } from '@/lib/prisma'
 export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
-    const session = await getServerSession(authOptions)
+    const session = await getServerSession(authOptions);
     try {
     if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });
     const user = await prisma.user.findUnique({
       where: { id: params.id },
       include: {
@@ -86,8 +86,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
         jobsAsHirer: user.jobsAsHirer,
         receivedReviews: user.receivedReviews,
         _count: user._count,
-      }
-      return NextResponse.json({ user });
+       return NextResponse.json({ user });
   } catch (error) {
     console.error('Get user profile error:', error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
@@ -96,9 +95,9 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ id
   const params = await props.params;
   try {
     try {
-    const session = await getServerSession(authOptions)
+    const session = await getServerSession(authOptions);
     if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });
     if (!PermissionService.canAccessUserManagement(session.user.role)) {
     return NextResponse.json({ error: "Internal server error" }, { status: 400 });
     // Soft delete by setting isActive to false
@@ -115,3 +114,4 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ id
 
 
 }
+}}}

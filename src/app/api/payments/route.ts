@@ -24,12 +24,10 @@ const createPaymentSchema = z.object({
 // GET /api/payments - Get user's payments
 export async function GET(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await getServerSession(authOptions);
     if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const { searchParams } = new URL(request.url)
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });
+     const { searchParams } = new URL(request.url)
     const query = getPaymentsQuerySchema.parse({
       status: searchParams.get('status'),
       type: searchParams.get('type'),
@@ -45,16 +43,12 @@ export async function GET(request: NextRequest) {
 
     const where: any = {
       payerId: session.user.id
-    }
-
-    if (query.status) {
+     if (query.status) {
       where.status = query.status
-    }
-
-    if (query.type === 'job') {
-      where.jobId = { not: null }
-    } else if (query.type === 'gig') {
-      where.gigId = { not: null }
+     if (query.type === 'job') {
+      where.jobId = { not: null  } else if (query.type === 'gig') {
+      where.gigId = { not:}
+ null }
     }
 
     const orderBy: any = {}
@@ -84,8 +78,7 @@ export async function GET(request: NextRequest) {
                   username: true,
                   avatarUrl: true,
                 }
-              }
-            },
+               },
           },
           gig: {
             select: {
@@ -98,9 +91,7 @@ export async function GET(request: NextRequest) {
                   name: true,
                   username: true,
                   avatarUrl: true,
-                }
-              }
-            },
+                 },
           },
         },
         skip,
@@ -119,9 +110,7 @@ export async function GET(request: NextRequest) {
       disputed: payments.filter(p => p.status === 'DISPUTED').length,
       totalAmount: payments.reduce((sum, p) => sum + p.amount, 0),
       totalInEscrow: payments.filter(p => p.status === 'ESCROW').reduce((sum, p) => sum + p.amount, 0),
-    }
-
-    return NextResponse.json({
+     return NextResponse.json({
       payments,
       stats,
       pagination: {
@@ -134,18 +123,14 @@ export async function GET(request: NextRequest) {
     } catch (error) {
     if (error instanceof z.ZodError) {
     return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    console.error('Get payments error:', error)
+     console.error('Get payments error:', error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
-  }
-
-// POST /api/payments - Create payment (for manual escrow funding)
+   // POST /api/payments - Create payment (for manual escrow funding)
 export async function POST(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await getServerSession(authOptions);
     if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });
     }
 
     const body = await request.json()
@@ -153,14 +138,13 @@ export async function POST(request: NextRequest) {
 
     // Validate that either jobId or gigId is provided
     if (!paymentData.jobId && !paymentData.gigId) {
-      return NextResponse.json({ error: "Internal server error" }, { status: 400 });
+      return NextResponse.json({ error: "Internal server}
+ error" }, { status: 400 });
     }
 
     if (paymentData.jobId && paymentData.gigId) {
       return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    // Verify job or gig exists and user can pay for it
+     // Verify job or gig exists and user can pay for it
     if (paymentData.jobId) {
       const job = await prisma.job.findUnique({
         where: { id: paymentData.jobId },
@@ -168,42 +152,28 @@ export async function POST(request: NextRequest) {
       })
 
       if (!job) {
-        return NextResponse.json({ error: 'Job not found' }, { status: 404 })
-      }
-
-      if (job.hirerId !== session.user.id) {
+        return NextResponse.json({ error: 'Job not}
+ found' }, { status: 404 })
+       if (job.hirerId !== session.user.id) {
         return NextResponse.json({ error: 'Can only pay for your own jobs' }, { status: 403 })
+       if (job.status !== 'IN_PROGRESS') {
+        return NextResponse.json({ error: 'Job must be in progress to create payment' }, { status: 400 });
+       if (!job.freelancerId) {
+        return NextResponse.json({ error: 'Job must have an assigned freelancer' }, { status: 400 });
       }
-
-      if (job.status !== 'IN_PROGRESS') {
-        return NextResponse.json({ error: 'Job must be in progress to create payment' }, { status: 400 })
-      }
-
-      if (!job.freelancerId) {
-        return NextResponse.json({ error: 'Job must have an assigned freelancer' }, { status: 400 })
-      }
-    }
-
-    if (paymentData.gigId) {
+     if (paymentData.gigId) {
       const gig = await prisma.gig.findUnique({
         where: { id: paymentData.gigId },
         select: { freelancerId: true, status: true },
       })
 
       if (!gig) {
-        return NextResponse.json({ error: 'Gig not found' }, { status: 404 })
-      }
-
-      if (gig.status !== 'ACTIVE') {
-        return NextResponse.json({ error: 'Gig must be active to create payment' }, { status: 400 })
-      }
-
-      if (gig.freelancerId === session.user.id) {
-        return NextResponse.json({ error: 'Cannot pay for your own gig' }, { status: 400 })
-      }
-    }
-
-    // Create payment in escrow status
+        return NextResponse.json({ error: 'Gig not found' }, { status: 404 });
+       if (gig.status !== 'ACTIVE') {
+        return NextResponse.json({ error: 'Gig must be active to create payment' }, { status: 400 });
+       if (gig.freelancerId === session.user.id) {
+        return NextResponse.json({ error: 'Cannot pay for your own gig' }, { status: 400 });
+       // Create payment in escrow status
     const payment = await prisma.payment.create({
       data: {
         ...paymentData,
@@ -230,8 +200,7 @@ export async function POST(request: NextRequest) {
                 name: true,
                 username: true,
               }
-            }
-          },
+             },
         } : undefined,
         gig: paymentData.gigId ? {
           select: {
@@ -242,24 +211,23 @@ export async function POST(request: NextRequest) {
                 id: true,
                 name: true,
                 username: true,
-              }
-            }
-          },
+               },
         } : undefined,
       },
     })
 
     return NextResponse.json({ payment }, { status: 201 });
-    } catch (error) {
+  } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         { error: 'Validation error', details: error.errors },
-    return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    console.error('Create payment error:', error)
+        { status: 400  );
+     console.error('Create payment error:', error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
+}
 
 
 }
+}}}}}}
+}}}}}

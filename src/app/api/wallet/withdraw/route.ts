@@ -9,7 +9,7 @@ export async function POST(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session || !session.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });;
     }
 
     const body = await request.json();
@@ -18,13 +18,9 @@ export async function POST(request: NextRequest) {
     // Validate input
     if (!amount || amount <= 0) {
       return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    if (!toAddress) {
+     if (!toAddress) {
       return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    // Get user's current balance
+     // Get user's current balance
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { walletAddress: true },
@@ -32,9 +28,7 @@ export async function POST(request: NextRequest) {
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    }
-
-    // Calculate current balance from payments
+     // Calculate current balance from payments
     const payments = await prisma.payment.findMany({
       where: {
         OR: [
@@ -48,18 +42,16 @@ export async function POST(request: NextRequest) {
     let balance = 0;
     payments.forEach((payment) => {
       if (payment.toUserId === session.user.id) {
-        balance += payment.amount;
+        balance +=}
+ payment.amount;
       } else if (payment.fromUserId === session.user.id) {
         balance -= payment.amount;
-      }
-    });
+       });
 
     // Check if user has sufficient balance
     if (balance < amount) {
       return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    // Create withdrawal transaction
+     // Create withdrawal transaction
     const withdrawal = await prisma.walletTransaction.create({
       data: {
         userId: session.user.id,
@@ -104,3 +96,5 @@ export async function POST(request: NextRequest) {
 
 
 }
+}}
+}}

@@ -9,10 +9,8 @@ export async function GET(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session || !session.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const user = await prisma.user.findUnique({
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });;
+     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: {
         privacySettings: true,
@@ -21,9 +19,7 @@ export async function GET(request: NextRequest) {
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    }
-
-    // Default privacy settings if none exist
+     // Default privacy settings if none exist
     const defaultSettings = {
       profileVisibility: 'public',
       earningsVisibility: 'private',
@@ -40,16 +36,12 @@ export async function GET(request: NextRequest) {
     } catch (error) {
     console.error('Error fetching privacy settings:', error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
-  }
-
-export async function PUT(request: NextRequest) {
+   export async function PUT(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session || !session.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const body = await request.json();
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });;
+     const body = await request.json();
     const {
       profileVisibility,
       earningsVisibility,
@@ -65,17 +57,11 @@ export async function PUT(request: NextRequest) {
     
     if (profileVisibility && !validVisibilityOptions.includes(profileVisibility)) {
       return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    if (earningsVisibility && !['public', 'private'].includes(earningsVisibility)) {
+     if (earningsVisibility && !['public', 'private'].includes(earningsVisibility)) {
       return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    if (reviewsVisibility && !validVisibilityOptions.includes(reviewsVisibility)) {
+     if (reviewsVisibility && !validVisibilityOptions.includes(reviewsVisibility)) {
       return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    const updatedUser = await prisma.user.update({
+     const updatedUser = await prisma.user.update({
       where: { id: session.user.id },
       data: {
         privacySettings: {
@@ -103,4 +89,6 @@ export async function PUT(request: NextRequest) {
   }
 
 
+}
+}}}
 }

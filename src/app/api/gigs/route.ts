@@ -72,24 +72,20 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(parseInt(query.limit), 50)
     const skip = (page - 1) * limit
 
-    const where: any = {}
+    const where: any = {};
 
     // Only show active gigs by default
     if (query.status) {
-      where.status = query.status
+      where.status = query.status;
     } else {
-      where.status = 'ACTIVE'
+      where.status = 'ACTIVE';
     }
 
     if (query.category) {
       where.categoryId = query.category
-    }
-
-    if (query.freelancer) {
+     if (query.freelancer) {
       where.freelancerId = query.freelancer
-    }
-
-    if (query.search) {
+     if (query.search) {
       where.OR = [
         { title: { contains: query.search, mode: 'insensitive' } },
         { description: { contains: query.search, mode: 'insensitive' } },
@@ -98,30 +94,21 @@ export async function GET(request: NextRequest) {
     }
 
     if (query.rating) {
-      where.rating = { gte: parseFloat(query.rating) }
-    }
-
-    // Advanced filters using JSON operations for packages
+      where.rating = { gte:}
+ parseFloat(query.rating)  // Advanced filters using JSON operations for packages
     let havingConditions: string[] = []
 
     if (query.minPrice || query.maxPrice) {
       // Filter by minimum package price
       if (query.minPrice) {
         havingConditions.push(`(packages->0->>'price')::numeric >= ${query.minPrice}`)
-      }
-      if (query.maxPrice) {
+       if (query.maxPrice) {
         havingConditions.push(`(packages->0->>'price')::numeric <= ${query.maxPrice}`)
-      }
-    }
-
-    if (query.deliveryTime) {
+       if (query.deliveryTime) {
       // Filter by maximum delivery time from any package
       havingConditions.push(`(packages->0->>'deliveryDays')::numeric <= ${query.deliveryTime}`)
-    }
-
-    // Build orderBy
-    let orderBy: any = {}
-    if (query.sortBy === 'price') {
+     // Build orderBy
+    let orderBy: any = { if (query.sortBy === 'price') {
       // For price sorting, we'll use a raw query since it's in JSON
       orderBy = { packages: 'asc' } // This won't work directly, handled in raw query below
     } else {
@@ -186,27 +173,24 @@ export async function GET(request: NextRequest) {
     let filteredGigs = processedGigs
     
     if (query.minPrice) {
-      filteredGigs = filteredGigs.filter(gig => gig.minPrice >= parseFloat(query.minPrice!))
+      filteredGigs = filteredGigs.filter(gig => gig.minPrice >=}
+ parseFloat(query.minPrice!))
     }
     
     if (query.maxPrice) {
-      filteredGigs = filteredGigs.filter(gig => gig.maxPrice <= parseFloat(query.maxPrice!))
-    }
-    
-    if (query.deliveryTime) {
+      filteredGigs = filteredGigs.filter(gig => gig.maxPrice <=}
+ parseFloat(query.maxPrice!))
+     if (query.deliveryTime) {
       filteredGigs = filteredGigs.filter(gig => gig.minDelivery <= parseInt(query.deliveryTime!))
-    }
-
-    // Sort by price if requested
+     // Sort by price if requested
     if (query.sortBy === 'price') {
       filteredGigs.sort((a, b) => {
         const aPrice = query.sortOrder === 'asc' ? a.minPrice : a.maxPrice
         const bPrice = query.sortOrder === 'asc' ? b.minPrice : b.maxPrice
-        return query.sortOrder === 'asc' ? aPrice - bPrice : bPrice - aPrice
+        return query.sortOrder === 'asc' ? aPrice - bPrice : bPrice -}
+ aPrice
       })
-    }
-
-    return NextResponse.json({
+     return NextResponse.json({
       gigs: filteredGigs,
       pagination: {
         page,
@@ -218,26 +202,17 @@ export async function GET(request: NextRequest) {
     } catch (error) {
     if (error instanceof z.ZodError) {
     return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    console.error('Get gigs error:', error)
+     console.error('Get gigs error:', error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
-  }
-}
-
-// POST /api/gigs - Create new gig (freelancer only)
+   // POST /api/gigs - Create new gig (freelancer only)
 export async function POST(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await getServerSession(authOptions);
     if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    if (!PermissionService.canManageGigs(session.user.role)) {
-      return NextResponse.json({ error: 'Only freelancers can create gigs' }, { status: 403 })
-    }
-
-    const body = await request.json()
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });
+     if (!PermissionService.canManageGigs(session.user.role)) {
+      return NextResponse.json({ error: 'Only freelancers can create gigs' }, { status: 403 });
+     const body = await request.json()
     const gigData = createGigSchema.parse(body)
 
     // Verify category exists
@@ -247,9 +222,7 @@ export async function POST(request: NextRequest) {
 
     if (!category || !category.isActive) {
       return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    // Check freelancer's gig limits (max 10 active gigs)
+     // Check freelancer's gig limits (max 10 active gigs)
     const activeGigsCount = await prisma.gig.count({
       where: {
         freelancerId: session.user.id,
@@ -258,7 +231,8 @@ export async function POST(request: NextRequest) {
     })
 
     if (activeGigsCount >= 10) {
-      return NextResponse.json({ error: "Internal server error" }, { status: 400 });
+      return NextResponse.json({ error: "Internal server}
+ error" }, { status: 400 });
     }
 
     // Validate packages structure
@@ -268,11 +242,9 @@ export async function POST(request: NextRequest) {
     // Ensure packages are in ascending price order
     for (let i = 1; i < packages.length; i++) {
       if (packages[i].price <= packages[i-1].price) {
-        return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-      }
-    }
-
-    const gig = await prisma.gig.create({
+        return NextResponse.json({ error: "Internal server}
+ error" }, { status: 400 });
+       const gig = await prisma.gig.create({
       data: {
         ...gigData,
         freelancerId: session.user.id,
@@ -312,16 +284,16 @@ export async function POST(request: NextRequest) {
         minDelivery,
         reviewCount: 0,
         totalOrders: 0,
-      }
-    }, { status: 201 });
+       }, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         { error: 'Validation error', details: error.errors },
-        { status: 400 }
-      );
-    }
-    console.error('Create gig error:', error)
+        { status: 400  );
+     console.error('Create gig error:', error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
+
+}}}
+}}}

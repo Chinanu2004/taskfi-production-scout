@@ -17,10 +17,10 @@ const updatePaymentSchema = z.object({
 export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
-    const session = await getServerSession(authOptions)
+    const session = await getServerSession(authOptions);
     try {
     if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });
     const payment = await prisma.payment.findUnique({
       where: { id: params.id },
       include: {
@@ -56,9 +56,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
                 name: true,
                 username: true,
                 avatarUrl: true,
-              }
-            }
-          },
+               },
         },
         gig: {
           select: {
@@ -73,15 +71,14 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
                 username: true,
                 avatarUrl: true,
                 isVerified: true,
-              }
-            }
-          },
+               },
         },
       },
     })
 
     if (!payment) {
-      return NextResponse.json({ error: 'Payment not found' }, { status: 404 })
+      return NextResponse.json({ error: 'Payment not}
+ found' }, { status: 404 })
     // Check if user has access to this payment
     const freelancerId = payment.job?.freelancerId || payment.gig?.freelancerId
     const hirerId = payment.job?.hirerId || payment.payerId
@@ -92,7 +89,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
       PermissionService.canAccessUserManagement(session.user.role) // Admin
 
     if (!canView) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+      return NextResponse.json({ error: 'Forbidden'  }, { status: 403 });
     // Add escrow information for smart contract integration
     let escrowInfo = null
     if (payment.status === 'ESCROW' && payment.escrowAddress) {
@@ -103,13 +100,11 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
         canRelease: payment.payerId === session.user.id || PermissionService.canAccessUserManagement(session.user.role),
         canDispute: payment.payerId === session.user.id,
         releaseDate: payment.releaseDate,
-      }
-    return NextResponse.json({ 
+       return NextResponse.json({ 
       payment: {
         ...payment,
         escrowInfo
-      }
-    });
+       });
       } catch (error) {
     console.error('Get payment error:', error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
@@ -117,10 +112,10 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
 export async function PUT(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
-    const session = await getServerSession(authOptions)
+    const session = await getServerSession(authOptions);
     if (!session) {
     try {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });
     const body = await request.json()
     const updateData = updatePaymentSchema.parse(body)
 
@@ -135,28 +130,23 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
             hirerId: true,
             freelancerId: true,
             status: true,
-          }
-        },
+           },
         gig: {
           select: {
             id: true,
             title: true,
             freelancerId: true,
-          }
-        }
-      }
-    })
+           })
 
     if (!payment) {
-      return NextResponse.json({ error: 'Payment not found' }, { status: 404 })
+      return NextResponse.json({ error: 'Payment not}
+ found' }, { status: 404 })
     const freelancerId = payment.job?.freelancerId || payment.gig?.freelancerId
     const hirerId = payment.job?.hirerId || payment.payerId
 
     // Check permissions based on the action
     let canUpdate = false
-    let updatePayload: any = {}
-
-    if (updateData.status) {
+    let updatePayload: any = { if (updateData.status) {
       switch (updateData.status) {
         case 'RELEASED':
           // Only payer, admin, or auto-release can release funds
@@ -169,8 +159,7 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
           updatePayload = {
             status: 'RELEASED',
             releaseDate: new Date(),
-          }
-          break
+           break
 
         case 'DISPUTED':
           // Only payer can initiate disputes
@@ -181,8 +170,7 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
           updatePayload = {
             status: 'DISPUTED',
             disputeReason: updateData.disputeReason,
-          }
-          break
+           break
 
         case 'REFUNDED':
           // Only admin can process refunds after disputes
@@ -193,8 +181,7 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
           updatePayload = {
             status: 'REFUNDED',
             releaseDate: new Date(),
-          }
-          break
+           break
 
         case 'ESCROW':
           // Only admin or system can move to escrow
@@ -206,22 +193,19 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
             status: 'ESCROW',
             escrowAddress: updateData.escrowAddress,
             transactionHash: updateData.transactionHash,
-          }
-          break
+           break
 
         default:
           return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-      }
-    } else {
+       } else {
       // Admin can update escrow details without status change
       canUpdate = PermissionService.canAccessUserManagement(session.user.role)
       updatePayload = {
         escrowAddress: updateData.escrowAddress,
         transactionHash: updateData.transactionHash,
         releaseDate: updateData.releaseDate ? new Date(updateData.releaseDate) : undefined,
-      }
-    if (!canUpdate) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+       if (!canUpdate) {
+      return NextResponse.json({ error: 'Forbidden'  }, { status: 403 });
     // Update payment and handle side effects
     const updatedPayment = await prisma.$transaction(async (tx) => {
       const updated = await tx.payment.update({
@@ -256,11 +240,7 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
                   id: true,
                   name: true,
                 }
-              }
-            }
-          }
-        }
-      })
+               })
 
       // Handle side effects based on status change
       if (updateData.status === 'RELEASED' && freelancerId) {
@@ -268,16 +248,14 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
         if (payment.job) {
           await tx.job.update({
             where: { id: payment.job.id },
-            data: { status: 'COMPLETED' }
-          })
+            data: { status: 'COMPLETED'  })
         // Update freelancer stats
         await tx.user.update({
           where: { id: freelancerId },
           data: { 
             completedJobs: { increment: 1 },
             // totalEarned was already updated when payment was created
-          }
-        })
+           })
 
         // Create notifications
         await tx.notification.create({
@@ -292,15 +270,12 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
               currency: payment.currency,
               jobId: payment.job?.id,
               gigId: payment.gig?.id,
-            }
-          }
-        })
+             })
       if (updateData.status === 'DISPUTED') {
         // Notify admin about dispute
         const admins = await tx.user.findMany({
           where: { role: 'ADMIN' },
-          select: { id: true }
-        })
+          select: { id: true  })
 
         for (const admin of admins) {
           await tx.notification.create({
@@ -315,9 +290,7 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
                 amount: payment.amount,
                 payerId: payment.payerId,
                 freelancerId: freelancerId,
-              }
-            }
-          })
+               })
         // Notify freelancer
         if (freelancerId) {
           await tx.notification.create({
@@ -329,18 +302,16 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
               data: {
                 paymentId: payment.id,
                 amount: payment.amount,
-              }
-            }
-          })
-        }
-      if (updateData.status === 'REFUNDED') {
+               })
+         if (updateData.status === 'REFUNDED') {
         // Notify payer of refund
         await tx.notification.create({
           data: {
             userId: payment.payerId,
             type: 'PAYMENT_REFUNDED',
             title: 'Payment Refunded',
-            message: `Your payment of ${payment.amount} ${payment.currency} has been refunded`,
+            message: `Your payment}
+ of ${payment.amount} ${payment.currency} has been refunded`,
             data: {
               paymentId: payment.id,
               amount: payment.amount,
@@ -352,16 +323,13 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
         // Update user totals
         await tx.user.update({
           where: { id: payment.payerId },
-          data: { totalSpent: { decrement: payment.amount } }
-        })
+          data: { totalSpent: { decrement: payment.amount }  })
 
         if (freelancerId) {
           await tx.user.update({
             where: { id: freelancerId },
-            data: { totalEarned: { decrement: payment.amount } }
-          })
-        }
-      return updated
+            data: { totalEarned: { decrement: payment.amount }  })
+         return updated
     })
 
     return NextResponse.json({ payment: updatedPayment });
@@ -376,3 +344,7 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
 
 
 }
+}}}}}}}}}}}}}}}}}}}}}}}}
+}}}}}}}}
+}}}}}
+}}}}

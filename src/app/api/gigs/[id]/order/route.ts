@@ -7,8 +7,7 @@ const prisma = new PrismaClient();
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
-) {
+  { params }: { params: { id: string } }) {
   try {
     const session = await getServerSession(authOptions);
     if (!session || !session.user) {
@@ -22,9 +21,7 @@ export async function POST(
     // Validate input
     if (packageIndex === undefined || !packageData) {
       return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    // Get gig details
+     // Get gig details
     const gig = await prisma.gig.findUnique({
       where: { id: gigId },
       include: {
@@ -41,14 +38,10 @@ export async function POST(
 
     if (!gig) {
       return NextResponse.json({ error: 'Gig not found' }, { status: 404 });
-    }
-
-    // Check if user is trying to order their own gig
+     // Check if user is trying to order their own gig
     if (gig.freelancerId === session.user.id) {
       return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    // Get current user details
+     // Get current user details
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: {
@@ -60,9 +53,7 @@ export async function POST(
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    }
-
-    // Create gig order (using JobApplication model for now - in a real app you'd have a separate GigOrder model)
+     // Create gig order (using JobApplication model for now - in a real app you'd have a separate GigOrder model)
     const order = await prisma.jobApplication.create({
       data: {
         freelancerId: gig.freelancerId,
@@ -154,3 +145,7 @@ export async function POST(
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
+
+}}
+}}
+}}

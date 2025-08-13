@@ -70,31 +70,24 @@ export async function GET(request: NextRequest) {
     }
 
     if (query.minBudget || query.maxBudget) {
-      where.budget = {}
-      if (query.minBudget) where.budget.gte = parseFloat(query.minBudget)
+     }
+ where.budget = { if (query.minBudget) where.budget.gte = parseFloat(query.minBudget)
       if (query.maxBudget) where.budget.lte = parseFloat(query.maxBudget)
-    }
-
-    if (query.search) {
+     if (query.search) {
       where.OR = [
         { title: { contains: query.search, mode: 'insensitive' } },
         { description: { contains: query.search, mode: 'insensitive' } },
         { tags: { has: query.search } },
       ]
-    }
-
-    if (query.status) {
+     if (query.status) {
       where.status = query.status
     } else {
       where.status = 'OPEN' // Default to open jobs
-    }
-
-    if (query.urgent === 'true') {
+     if (query.urgent === 'true') {
       where.isUrgent = true
     }
 
-    const orderBy: any = {}
-    orderBy[query.sortBy] = query.sortOrder
+    const orderBy: any = { orderBy[query.sortBy] = query.sortOrder
 
     const [jobs, total] = await Promise.all([
       prisma.job.findMany({
@@ -142,25 +135,17 @@ export async function GET(request: NextRequest) {
     } catch (error) {
     if (error instanceof z.ZodError) {
     return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    console.error('Get jobs error:', error)
+     console.error('Get jobs error:', error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
-  }
-
-// POST /api/jobs - Create new job (hirer only)
+   // POST /api/jobs - Create new job (hirer only)
 export async function POST(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await getServerSession(authOptions);
     if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    if (!PermissionService.canPostJobs(session.user.role)) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-    }
-
-    const body = await request.json()
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });
+     if (!PermissionService.canPostJobs(session.user.role)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+     const body = await request.json()
     const jobData = createJobSchema.parse(body)
 
     // Verify category exists
@@ -170,9 +155,7 @@ export async function POST(request: NextRequest) {
 
     if (!category || !category.isActive) {
       return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    const job = await prisma.job.create({
+     const job = await prisma.job.create({
       data: {
         ...jobData,
         deadline: jobData.deadline ? new Date(jobData.deadline) : null,
@@ -200,16 +183,17 @@ export async function POST(request: NextRequest) {
     })
 
     return NextResponse.json({ job }, { status: 201 });
-    } catch (error) {
+  } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         { error: 'Validation error', details: error.errors },
-    return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    console.error('Create job error:', error)
+        { status: 400  );
+     console.error('Create job error:', error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
+}
 
 
 }
+}}
+}}

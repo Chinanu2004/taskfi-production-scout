@@ -11,35 +11,27 @@ const supabase = createClient(
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await getServerSession(authOptions);
     if (!session?.user) {
-      return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
-    }
-
-    const formData = await request.formData()
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+     const formData = await request.formData()
     const file = formData.get('avatar') as File
     
     if (!file) {
-      return NextResponse.json({ error: 'No file provided' }, { status: 400 })
-    }
-
-    // Validate file type
+      return NextResponse.json({ error: 'No file provided' }, { status: 400 });
+     // Validate file type
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
     if (!allowedTypes.includes(file.type)) {
       return NextResponse.json({ 
         error: 'Invalid file type. Only JPEG, PNG, and WebP are allowed.' 
       }, { status: 400 })
-    }
-
-    // Validate file size (max 5MB)
+     // Validate file size (max 5MB)
     const maxSize = 5 * 1024 * 1024
     if (file.size > maxSize) {
       return NextResponse.json({ 
         error: 'File too large. Maximum size is 5MB.' 
       }, { status: 400 })
-    }
-
-    // Generate unique filename
+     // Generate unique filename
     const fileExtension = file.name.split('.').pop()
     const fileName = `avatar-${session.user.id}-${Date.now()}.${fileExtension}`
     
@@ -57,10 +49,8 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error('Supabase upload error:', error)
-      return NextResponse.json({ error: 'Failed to upload file' }, { status: 500 })
-    }
-
-    // Get public URL
+      return NextResponse.json({ error: 'Failed to upload file' }, { status: 500 });
+     // Get public URL
     const { data: publicURL } = supabase.storage
       .from('avatars')
       .getPublicUrl(fileName)
@@ -70,8 +60,7 @@ export async function POST(request: NextRequest) {
     // Update user avatar in database
     await prisma.user.update({
       where: { id: session.user.id },
-      data: { avatarUrl }
-    })
+      data: { avatarUrl  })
 
     return NextResponse.json({ avatarUrl });
   } catch (error) {
@@ -81,3 +70,5 @@ export async function POST(request: NextRequest) {
 
 
 }
+}}
+}}}}

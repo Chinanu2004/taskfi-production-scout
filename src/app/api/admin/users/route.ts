@@ -1,139 +1,108 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { requireAdmin } from '@/lib/admin-middleware'
-import { prisma } from '@/lib/prisma'
-import { z } from 'zod'
+import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/admin-middleware';
+import { prisma } from '@/lib/prisma';
+import { z } from 'zod';
 
-const getUsersQuerySchema = z.object({
-  role: z.enum(['FREELANCER', 'HIRER', 'ADMIN']).optional(),
-  status: z.enum(['active', 'inactive', 'verified', 'unverified']).optional(),
+// Validation schemas
+const querySchema = z.object({
+  page: z.string().optional().default('1'),
+  limit: z.string().optional().default('20'),
   search: z.string().optional(),
-  page: z.string().default('1'),
-  limit: z.string().default('20'),
-  sortBy: z.enum(['createdAt', 'name', 'username', 'totalEarned', 'totalSpent', 'rating']).default('createdAt'),
-  sortOrder: z.enum(['asc', 'desc']).default('desc'),
-})
+  role: z.enum(['ADMIN', 'FREELANCER', 'HIRER']).optional(),
+  status: z.enum(['active', 'inactive', 'verified', 'unverified']).optional(),
+  sortBy: z.enum(['createdAt', 'name', 'email', 'rating']).optional().default('createdAt'),
+  sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
+});
 
 const updateUserSchema = z.object({
+  name: z.string().optional(),
+  email: z.string().email().optional(),
+  role: z.enum(['ADMIN', 'FREELANCER', 'HIRER']).optional(),
   isActive: z.boolean().optional(),
   isVerified: z.boolean().optional(),
-  role: z.enum(['FREELANCER', 'HIRER', 'ADMIN']).optional(),
-  name: z.string().min(1).max(100).optional(),
-  bio: z.string().max(500).optional(),
-})
+});
 
-// GET /api/admin/users - Get all users with admin filters
+// GET /api/admin/users - Get paginated user list with filters
 export async function GET(request: NextRequest) {
   try {
-    const adminCheck = await requireAdmin()
-    if (adminCheck) return adminCheck
+    const adminCheck = await requireAdmin();
+    if (adminCheck) return adminCheck;
 
-    const { searchParams } = new URL(request.url)
-    const query = getUsersQuerySchema.parse({
-      role: searchParams.get('role'),
-      status: searchParams.get('status'),
-      search: searchParams.get('search'),
-      page: searchParams.get('page'),
-      limit: searchParams.get('limit'),
-      sortBy: searchParams.get('sortBy'),
-      sortOrder: searchParams.get('sortOrder'),
-    })
+    const { searchParams } = new URL(request.url);
+    const query = querySchema.parse({
+      page: searchParams.get('page') || '1',
+      limit: searchParams.get('limit') || '20',
+      search: searchParams.get('search') || undefined,
+      role: searchParams.get('role') || undefined,
+      status: searchParams.get('status') || undefined,
+      sortBy: searchParams.get('sortBy') || 'createdAt',
+      sortOrder: searchParams.get('sortOrder') || 'desc',
+    });
 
-    const page = parseInt(query.page)
-    const limit = Math.min(parseInt(query.limit), 100)
-    const skip = (page - 1) * limit
+    const page = parseInt(query.page);
+    const limit = Math.min(parseInt(query.limit), 100);
+    const skip = (page - 1) * limit;
 
-    const where: any = {}
+    // Build where clause
+    const where: any = {};
 
     if (query.role) {
-      where.role = query.role
+      where.role = query.role;
     }
 
     if (query.status === 'active') {
-      where.isActive = true
+      where.isActive = true;
     } else if (query.status === 'inactive') {
-      where.isActive = false
+      where.isActive = false;
     } else if (query.status === 'verified') {
-      where.isVerified = true
+      where.isVerified = true;
     } else if (query.status === 'unverified') {
-      where.isVerified = false
+      where.isVerified = false;
     }
 
     if (query.search) {
       where.OR = [
         { name: { contains: query.search, mode: 'insensitive' } },
-        { username: { contains: query.search, mode: 'insensitive' } },
         { email: { contains: query.search, mode: 'insensitive' } },
         { walletAddress: { contains: query.search, mode: 'insensitive' } },
-      ]
+      ];
     }
 
-    const orderBy: any = {}
-    orderBy[query.sortBy] = query.sortOrder
+    // Build orderBy
+    const orderBy: any = {};
+    orderBy[query.sortBy] = query.sortOrder;
 
     const [users, total] = await Promise.all([
       prisma.user.findMany({
         where,
-        select: {
-          id: true,
-          name: true,
-          username: true,
-          email: true,
-          role: true,
-          avatarUrl: true,
-          bio: true,
-          walletAddress: true,
-          rating: true,
-          isVerified: true,
-          isActive: true,
-          totalEarned: true,
-          totalSpent: true,
-          completedJobs: true,
-          createdAt: true,
-          lastActiveAt: true,
-          _count: {
-            select: {
-              gigsAsFreelancer: true,
-              jobsAsHirer: true,
-              jobApplications: true,
-              payments: true,
-              reviews: true,
-              notifications: true,
-            },
-          },
-        },
         skip,
         take: limit,
         orderBy,
+        include: {
+          _count: {
+            select: {
+              jobsPosted: true,
+              jobApplications: true,
+              gigs: true,
+              sentPayments: true,
+              receivedPayments: true,
+              reviews: true,
+              reviewsReceived: true,
+            },
+          },
+        },
       }),
       prisma.user.count({ where }),
-    ])
+    ]);
 
-    // Calculate platform statistics
-    const stats = await prisma.user.aggregate({
-      where,
-      _count: { id: true },
-      _sum: {
-        totalEarned: true,
-        totalSpent: true,
-        completedJobs: true,
-      },
-      _avg: {
-        rating: true,
-      },
-    })
-
-    const roleStats = await prisma.user.groupBy({
-      by: ['role'],
-      where,
-      _count: { id: true },
-    })
-
-    const statusStats = {
-      active: await prisma.user.count({ where: { ...where, isActive: true } }),
-      inactive: await prisma.user.count({ where: { ...where, isActive: false } }),
-      verified: await prisma.user.count({ where: { ...where, isVerified: true } }),
-      unverified: await prisma.user.count({ where: { ...where, isVerified: false } }),
-    }
+    // Get status counts for filters
+    const statusCounts = {
+      total: await prisma.user.count({ where: { ...where, OR: undefined } }),
+      active: await prisma.user.count({ where: { ...where, isActive: true, OR: undefined } }),
+      inactive: await prisma.user.count({ where: { ...where, isActive: false, OR: undefined } }),
+      verified: await prisma.user.count({ where: { ...where, isVerified: true, OR: undefined } }),
+      unverified: await prisma.user.count({ where: { ...where, isVerified: false, OR: undefined } }),
+    };
 
     return NextResponse.json({
       users,
@@ -141,99 +110,74 @@ export async function GET(request: NextRequest) {
         page,
         limit,
         total,
-        pages: Math.ceil(total / limit),
+        totalPages: Math.ceil(total / limit),
+        hasNext: page * limit < total,
+        hasPrev: page > 1,
       },
-      stats: {
-        total: stats._count.id,
-        totalEarnings: stats._sum.totalEarned || 0,
-        totalSpending: stats._sum.totalSpent || 0,
-        totalCompletedJobs: stats._sum.completedJobs || 0,
-        averageRating: stats._avg.rating || 0,
-        roleBreakdown: roleStats.reduce((acc, curr) => {
-          acc[curr.role] = curr._count.id
-          return acc
-        }, {} as Record<string, number>),
-        statusBreakdown: statusStats,
+      filters: {
+        statusCounts,
       },
     });
-    } catch (error) {
-    if (error instanceof z.ZodError) {
-    return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
+  } catch (error) {
     console.error('Admin get users error:', error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 
-// PUT /api/admin/users - Bulk update users
-export async function PUT(request: NextRequest) {
+// POST /api/admin/users - Create new user (admin only)
+export async function POST(request: NextRequest) {
   try {
-    const adminCheck = await requireAdmin()
-    if (adminCheck) return adminCheck
+    const adminCheck = await requireAdmin();
+    if (adminCheck) return adminCheck;
 
-    const body = await request.json()
-    const { userIds, updates } = body
+    const body = await request.json();
+    const { name, email, role, walletAddress } = z.object({
+      name: z.string().min(1),
+      email: z.string().email(),
+      role: z.enum(['ADMIN', 'FREELANCER', 'HIRER']),
+      walletAddress: z.string().optional(),
+    }).parse(body);
 
-    if (!Array.isArray(userIds) || userIds.length === 0) {
-      return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    if (userIds.length > 100) {
-      return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    const updateData = updateUserSchema.parse(updates)
-
-    // Verify all users exist
-    const existingUsers = await prisma.user.findMany({
-      where: { id: { in: userIds } },
-      select: { id: true, role: true },
-    })
-
-    if (existingUsers.length !== userIds.length) {
-      return NextResponse.json({ error: "Internal server error" }, { status: 404 });
-    }
-
-    // Don't allow changing admin roles unless there are other admins
-    if (updateData.role && updateData.role !== 'ADMIN') {
-      const adminUsers = existingUsers.filter(u => u.role === 'ADMIN')
-      if (adminUsers.length > 0) {
-        const remainingAdmins = await prisma.user.count({
-          where: { 
-            role: 'ADMIN', 
-            id: { notIn: adminUsers.map(u => u.id) }
-          }
-        })
-
-        if (remainingAdmins === 0) {
-          return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-        }
-      }
-    }
-
-    // Perform bulk update
-    const updatedUsers = await prisma.user.updateMany({
-      where: { id: { in: userIds } },
-      data: updateData,
-    })
-
-    // Log admin action
-    console.log(`Admin bulk update: ${updatedUsers.count} users updated`)
-
-    return NextResponse.json({
-      message: `Successfully updated ${updatedUsers.count} users`,
-      updatedCount: updatedUsers.count,
+    // Check if user already exists
+    const existingUser = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { email },
+          ...(walletAddress ? [{ walletAddress }] : []),
+        ],
+      },
     });
-    } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: 'Validation error', details: error.errors },
-        { status: 400 }
-      );
+
+    if (existingUser) {
+      return NextResponse.json({ error: 'User already exists' }, { status: 409 });
     }
 
-    console.error('Admin bulk update users error:', error)
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    const user = await prisma.user.create({
+      data: {
+        name,
+        email,
+        role,
+        walletAddress,
+        isVerified: true, // Admin-created users are auto-verified
+      },
+      include: {
+        _count: {
+          select: {
+            jobsPosted: true,
+            jobApplications: true,
+            gigs: true,
+            sentPayments: true,
+            receivedPayments: true,
+            reviews: true,
+            reviewsReceived: true,
+          },
+        },
+      },
+    });
+
+    return NextResponse.json({ user }, { status: 201 });
+  } catch (error) {
+    console.error('Admin create user error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

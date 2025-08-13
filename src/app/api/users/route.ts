@@ -33,12 +33,10 @@ const getUsersQuerySchema = z.object({
 // GET /api/users - Get users with pagination and filtering
 export async function GET(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await getServerSession(authOptions);
     if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const { searchParams } = new URL(request.url)
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });
+     const { searchParams } = new URL(request.url)
     const query = getUsersQuerySchema.parse({
       role: searchParams.get('role'),
       search: searchParams.get('search'),
@@ -51,25 +49,17 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(parseInt(query.limit), 50) // Max 50 per page
     const skip = (page - 1) * limit
 
-    const where: any = {}
-
-    if (query.role) {
+    const where: any = { if (query.role) {
       where.role = query.role
-    }
-
-    if (query.search) {
+     if (query.search) {
       where.OR = [
         { name: { contains: query.search, mode: 'insensitive' } },
         { username: { contains: query.search, mode: 'insensitive' } },
         { bio: { contains: query.search, mode: 'insensitive' } },
       ]
-    }
-
-    if (query.verified !== undefined) {
+     if (query.verified !== undefined) {
       where.isVerified = query.verified === 'true'
-    }
-
-    where.isActive = true // Only return active users
+     where.isActive = true // Only return active users
 
     const [users, total] = await Promise.all([
       prisma.user.findMany({
@@ -111,10 +101,11 @@ export async function GET(request: NextRequest) {
         pages: Math.ceil(total / limit),
       },
     });
-    } catch (error) {
+  } catch (error) {
     console.error('Get users error:', error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
+}
 
 // POST /api/users - Create new user
 export async function POST(request: NextRequest) {
@@ -125,37 +116,31 @@ export async function POST(request: NextRequest) {
     // Check if username is available
     const isAvailable = await WalletVerificationService.isUsernameAvailable(userData.username)
     if (!isAvailable) {
-      return NextResponse.json({ error: "Internal server error" }, { status: 400 });
+      return NextResponse.json({ error: "Internal server}
+ error" }, { status: 400 });
     }
 
     // Check if wallet address is already registered
     const existingUser = await WalletVerificationService.getUserByWallet(userData.walletAddress)
     if (existingUser) {
-      return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    // Create user
+      return NextResponse.json({ error: "Internal server}
+ error" }, { status: 400 });
+     // Create user
     const user = await WalletVerificationService.createUser(userData)
 
     return NextResponse.json({ user }, { status: 201 });
-    } catch (error) {
+  } catch (error) {
     if (error instanceof z.ZodError) {
-    return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    console.error('Create user error:', error)
+      return NextResponse.json({ error: "Validation error", details: error.errors }, { status: 400 });
+     console.error('Create user error:', error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
-  }
-
-// PUT /api/users - Update current user
+   // PUT /api/users - Update current user
 export async function PUT(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await getServerSession(authOptions);
     if (!session) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const body = await request.json()
+      return NextResponse.json({ error: 'Unauthorized'  }, { status: 401 });
+     const body = await request.json()
     const updateData = updateUserSchema.parse(body)
 
     const user = await WalletVerificationService.updateUser(session.user.id, updateData)
@@ -165,12 +150,11 @@ export async function PUT(request: NextRequest) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         { error: 'Validation error', details: error.errors },
-    return NextResponse.json({ error: "Internal server error" }, { status: 400 });
-    }
-
-    console.error('Update user error:', error)
+        { status: 400  );
+     console.error('Update user error:', error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
-
-
+}
+}
+}
 }

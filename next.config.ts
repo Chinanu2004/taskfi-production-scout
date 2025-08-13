@@ -12,9 +12,7 @@ const nextConfig: NextConfig = {
     };
     return config;
   },
-  experimental: {
-    serverComponentsExternalPackages: ['@solana/web3.js']
-  }
+  serverExternalPackages: ['@solana/web3.js']
 };
 
 export default nextConfig;
